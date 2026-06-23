@@ -1,0 +1,3 @@
+Alembic migrations for the Python backend.
+
+The runtime database URL is read from INTERVIEW_DATABASE_URL via app.core.config.Settings.

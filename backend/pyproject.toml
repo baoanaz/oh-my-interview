@@ -1,0 +1,29 @@
+[project]
+name = "interview-guide-python-backend"
+version = "0.1.0"
+description = "FastAPI backend slice for interview-guide-Python."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "alembic",
+  "cryptography",
+  "fastapi",
+  "httpx",
+  "pgvector",
+  "psycopg[binary]",
+  "SQLAlchemy",
+  "uvicorn[standard]",
+  "pydantic-settings",
+  "pypdf",
+  "python-docx",
+  "python-multipart",
+  "PyYAML",
+]
+
+[dependency-groups]
+dev = [
+  "pytest",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
