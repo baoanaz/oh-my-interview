@@ -1,4 +1,4 @@
-# interview-guide-Python FastAPI/LangGraph 迁移设计
+# oh-my-interview FastAPI/LangGraph 迁移设计
 
 ## 当前状态说明
 
@@ -11,11 +11,13 @@
 - `/api/interview/skills/parse-jd` 已从首轮占位推进到真实调用链：Prompt 模板、PromptSanitizer、结构化输出、OpenAI-compatible client、本地 reference 纠偏均已接入；真实 API Key 环境验收仍待补。
 - `/api/llm-provider` 基础读取、DB-backed read/write、密钥加密、默认切换、已保存 Provider 测试、未保存表单临时测试和候选 URL fallback 已完成；语音写入/测试和真实 PostgreSQL 环境验收仍待继续。
 - `/api/knowledgebase` query 基础闭环切片已完成：list/detail/category/search/stats/delete 走 SQLAlchemy repository；multipart upload、本地文件存储、SHA-256 去重、TXT/MD/PDF/DOCX 解析、原文件 download、OpenAI-compatible embeddings、`vector_store`、同步 `revectorize`、非流式 `query` 和基础 `query/stream` 已接通；更细的 SSE 事件协议和 RAG graph 仍待继续。
+- `/api/rag-chat`、`/api/resumes`、`/api/interview/sessions`、`/api/interview-schedule` 和 `/api/voice-interview` 已完成基础切片：RAG Chat 支持会话和流式消息，Resume 支持上传/分析/CRUD，文字 Interview 支持会话、当前题、暂存/提交答案、完成、同步基础报告、历史详情和 PDF 占位导出；Interview Schedule 支持规则解析、日程 CRUD、状态流转和过期 PENDING 取消；Voice Interview 支持 HTTP 会话管理、占位 WebSocket、消息持久化和同步基础评估。
+- Java 后端退场已进入准备阶段，当前只完成切换说明和准入条件梳理；`app/` 在资源解耦、真实语音链路、worker、部署和前端验收完成前继续保留。
 - LangChain/LangGraph 仍按需后置，预计从 RAG、Resume、Interview 这类多步骤流程开始引入。
 
 ## 目标和边界
 
-本轮只启动 Python 化迁移的第一个可运行切片：在 `interview-guide-Python/backend/` 新增独立 FastAPI 后端，保留 `frontend/` 和现有 Java `app/`。`app/` 继续作为资源和行为参考，暂不删除、不移动、不批量翻译 Java 文件。
+本轮只启动 Python 化迁移的第一个可运行切片：在 `oh-my-interview/backend/` 新增独立 FastAPI 后端，保留 `frontend/` 和现有 Java `app/`。`app/` 继续作为资源和行为参考，暂不删除、不移动、不批量翻译 Java 文件。
 
 首轮交付范围：
 
@@ -29,7 +31,7 @@
 
 - Redis Stream、RustFS/S3 真实后端。
 - RAG 查询回答、SSE 事件协议和 LangGraph 真实 graph 实现。
-- 简历分析、文字面试、语音面试真实 AI 工作流。
+- 简历分析、文字面试、Interview Schedule AI 邀请解析、语音面试真实 ASR/TTS/LLM 工作流；当前 Resume/文字 Interview/Interview Schedule/Voice Interview 仅完成同步基础闭环，真实 graph/worker/音频链路后置。
 - LangChain/LangGraph 依赖引入。
 - 前端 API 文件修改。
 
@@ -163,30 +165,30 @@ LangGraph 目录先落位在 `backend/app/ai/graphs/`，首轮不引入真实依
 
 ## 语音面试迁移边界
 
-语音面试涉及 WebSocket、音频二进制协议、ASR/TTS、暂停恢复、评估轮询和会话状态，首轮不迁移。
+语音面试涉及 WebSocket、音频二进制协议、ASR/TTS、暂停恢复、评估轮询和会话状态。当前已完成 HTTP 会话管理、基础 WebSocket 连接、文本 submit、占位追问、消息持久化和同步基础评估；真实音频协议、ASR/TTS 和 LLM 追问仍未完成。
 
-迁移前置条件：
+继续迁移前置条件：
 
-- HTTP API 的 `Result` 行为稳定。
-- SSE 接口已经完成兼容测试。
-- LLM Provider、Redis、评估报告和面试会话状态已迁移。
-- 前端 WebSocket 消息协议已从 `frontend/src/api/voiceInterview.ts` 和相关页面整理成测试用例。
+- HTTP API 的 `Result` 行为和基础 WebSocket 连接保持稳定。
+- 前端 WebSocket 消息协议继续从 `frontend/src/api/voiceInterview.ts` 和相关页面整理成测试用例。
+- 真实 ASR/TTS 接入前先明确二进制音频包、字幕事件、`audio_chunk`、`audio_complete`、错误事件和断线恢复语义。
+- Redis worker/Stream 或等价后台任务接入前，继续保留同步基础评估兜底，避免前端无限轮询。
 
 ## 验证命令
 
 后端：
 
 ```bash
-cd /home/xuwenzheng/2_github/Agent开发/interview/interview-guide-Python/backend
+cd /home/xuwenzheng/2_github/Agent开发/interview/oh-my-interview/backend
 uv sync --python 3.12
-uv run pytest
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8080
+.venv/bin/python -m pytest
+.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8080
 ```
 
 前端：
 
 ```bash
-cd /home/xuwenzheng/2_github/Agent开发/interview/interview-guide-Python/frontend
+cd /home/xuwenzheng/2_github/Agent开发/interview/oh-my-interview/frontend
 pnpm run build
 ```
 

@@ -18,6 +18,8 @@
 
 InterviewGuide 是一个集成了简历分析、模拟面试（文字 + 语音）、面试安排、知识库管理和多模型配置的智能面试辅助平台。系统利用大语言模型（LLM）、向量数据库、Redis Stream 异步任务和实时语音技术，为求职者、HR 和培训机构提供智能化的简历评估、面试练习、知识库问答和面试日程管理能力。
 
+> **Python 迁移状态**：当前仓库正在将 Java/Spring Boot 后端逐步迁移到 `backend/` 下的 Python/FastAPI 后端。迁移验证优先启动 `backend/`，Java `app/` 暂时保留为行为、资源和部署参考，完整退场条件见 `docs/python-migration-execution-plan.md`。
+
 ## 系统架构
 
 ![系统架构图](https://oss.javaguide.cn/xingqiu/pratical-project/interview-guide/interview-guide-architecture-diagram.png)
@@ -212,7 +214,20 @@ Skill 出题 + JD 解析：
 
 ```
 interview-guide/
-├── app/                              # 后端应用
+├── backend/                          # Python/FastAPI 迁移后端
+│   ├── app/
+│   │   ├── api/                      # FastAPI Router
+│   │   ├── services/                 # 业务编排
+│   │   ├── repositories/             # SQLAlchemy 数据访问
+│   │   ├── models/                   # ORM model
+│   │   ├── schemas/                  # Pydantic 请求/响应模型
+│   │   ├── ai/                       # Provider、Prompt、结构化输出和 graph 预留
+│   │   └── core/                     # 配置、响应、异常、加密等基础能力
+│   ├── alembic/                      # 数据库迁移
+│   ├── tests/                        # pytest 测试
+│   └── pyproject.toml
+│
+├── app/                              # Java/Spring Boot legacy 后端，迁移完成前保留参考
 │   ├── src/main/java/interview/guide/
 │   │   ├── App.java                  # 主启动类
 │   │   ├── common/                   # 通用基础能力
@@ -267,7 +282,9 @@ interview-guide/
 
 | 依赖          | 版本 | 必需 | 说明                                     |
 | ------------- | ---- | ---- | ---------------------------------------- |
-| JDK           | 21+  | 是   | 开发语言                                 |
+| Python        | 3.12 | 是   | `backend/` FastAPI 迁移后端              |
+| uv            | -    | 推荐 | Python 依赖和虚拟环境管理               |
+| JDK           | 21+  | 可选 | 仅运行 Java legacy 后端时需要            |
 | Node.js       | 18+  | 是   | 前端构建                                 |
 | pnpm          | 10+  | 推荐 | 前端包管理器（项目 packageManager 指定 10.26）|
 | Docker        | -    | 推荐 | 一键启动依赖服务（PostgreSQL/Redis/RustFS）|
@@ -283,7 +300,7 @@ cd interview-guide
 
 ### 2. 配置环境变量
 
-推荐复制 `.env.example` 为 `.env`，后端 `bootRun` 会自动读取根目录 `.env`。最少需要填写 `AI_BAILIAN_API_KEY`，用于 DashScope 文本模型、ASR 和 TTS：
+推荐复制 `.env.example` 为 `.env`。Python 后端和 Java legacy 后端都读取根目录环境配置；最少需要填写 `AI_BAILIAN_API_KEY`，用于 DashScope 文本模型、ASR 和 TTS：
 
 ```bash
 cp .env.example .env
@@ -328,19 +345,30 @@ docker compose -f docker-compose.dev.yml down -v
 | Redis        | `localhost:6379` | -               | -               |
 | RustFS 控制台 | `localhost:9001` | `rustfsadmin`   | `rustfsadmin`   |
 
-> **注意**：应用启动时会自动检查并创建 `interview-guide` Bucket。使用 `docker-compose.dev.yml` + `:app:bootRun` 时，请确保 `.env` 中的 `APP_STORAGE_ACCESS_KEY` / `APP_STORAGE_SECRET_KEY` 与 RustFS 账号一致，例如都设为 `rustfsadmin`。如果本地已有 MinIO 或其他 S3 兼容存储，也可以直接使用，在 `.env` 中修改 `APP_STORAGE_*` 配置即可。
+> **注意**：应用启动时会自动检查并创建 `interview-guide` Bucket。使用 `docker-compose.dev.yml` + Python 后端或 `:app:bootRun` 时，请确保 `.env` 中的 `APP_STORAGE_ACCESS_KEY` / `APP_STORAGE_SECRET_KEY` 与 RustFS 账号一致，例如都设为 `rustfsadmin`。如果本地已有 MinIO 或其他 S3 兼容存储，也可以直接使用，在 `.env` 中修改 `APP_STORAGE_*` 配置即可。
 
 > **IDEA Docker Debug 提示**：如果在 macOS 上使用 IntelliJ IDEA 的 Docker 调试方式启动后端，遇到 `mounts denied: The path /Applications/IntelliJ IDEA.app/Contents/lib is not shared from the host`，请在 Docker Desktop 的 `Settings -> Resources -> File Sharing` 中加入 `/Applications/IntelliJ IDEA.app/Contents/lib`（或整个 `/Applications/IntelliJ IDEA.app`）以及当前项目目录，然后重启 Docker/IDEA 后再运行。普通 `./gradlew :app:bootRun` 和 `docker compose` 启动不需要这个额外共享路径。
 
 ### 4. 启动应用
 
-**后端：**
+**Python 后端（迁移验证优先）：**
+
+```bash
+cd backend
+uv sync --python 3.12
+.venv/bin/python -m alembic -c alembic.ini upgrade head
+.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8080
+```
+
+后端服务启动于 `http://localhost:8080`，FastAPI OpenAPI 文档为 `http://localhost:8080/docs`。
+
+**Java 后端（legacy/reference）：**
 
 ```bash
 ./gradlew :app:bootRun
 ```
 
-后端服务启动于 `http://localhost:8080`
+Java 后端服务同样默认启动于 `http://localhost:8080`，不要和 Python 后端同时占用同一端口。
 
 **前端：**
 
@@ -390,7 +418,7 @@ cp .env.example .env
 docker-compose up -d --build
 ```
 
-> **仅启动依赖服务**：如果只想本地开发调试（用 `./gradlew :app:bootRun` 启动后端），可以只启动基础设施：`docker compose up -d postgres redis minio createbuckets`。将 `.env.example` 复制为 `.env` 并填写 `AI_BAILIAN_API_KEY` 即可，默认账号与 `docker-compose.yml` 一致；Bucket 会由初始化任务或应用启动检查自动创建。
+> **仅启动依赖服务**：如果只想本地开发调试（用 Python 后端或 `./gradlew :app:bootRun` 启动后端），可以只启动基础设施：`docker compose up -d postgres redis minio createbuckets`。将 `.env.example` 复制为 `.env` 并填写 `AI_BAILIAN_API_KEY` 即可，默认账号与 `docker-compose.yml` 一致；Bucket 会由初始化任务或应用启动检查自动创建。
 
 ### 3. 服务访问
 

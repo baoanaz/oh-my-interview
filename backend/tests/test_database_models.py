@@ -85,6 +85,9 @@ def test_metadata_creates_expected_tables() -> None:
 
     inspector = inspect(engine)
     assert set(inspector.get_table_names()) == {
+        "interview_answers",
+        "interview_schedule",
+        "interview_sessions",
         "knowledge_bases",
         "llm_global_setting",
         "llm_provider_config",
@@ -94,6 +97,9 @@ def test_metadata_creates_expected_tables() -> None:
         "resume_analyses",
         "resumes",
         "vector_store",
+        "voice_interview_evaluations",
+        "voice_interview_messages",
+        "voice_interview_sessions",
     }
     provider_columns = {column["name"] for column in inspector.get_columns("llm_provider_config")}
     assert {
